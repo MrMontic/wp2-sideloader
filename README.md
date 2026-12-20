@@ -28,7 +28,7 @@
 ### Что умеет приложение
 - **Установка `.wp2app` напрямую с телефона по BLE** — работает поверх уже существующего соединения с часами рядом с официальным **Nothing X** (перепривязывать часы не нужно).
 - **Обновление прошивок по BLE (OTA `.bin`)** — поддержка образов `AOTA` для **Watch Pro 2** и **Watch 3 Pro** (`stub-v19`, **Cinder**, **figOS**, сток) с полной проверкой всех контрольных сумм, `ota.xml`, `TEMP.bin`, `AGPS` и модели платы до начала прошивки.
-- **Сортировка порядка приложений без переустановки App Loader** — кнопка **«Порядок»** меняет порядок приложений перестановкой слотов (используя локальный кэш `.wp2app`), вообще не трогая слот App Loader (`0xFF`) и сохраняя твой кастомный лоадер.
+- **Сортировка порядка приложений** — кнопка **«Порядок»** в списке установленных приложений меняет их порядок прямо по слотам через локальный кэш `.wp2app`, сохраняя твой App Loader и все настройки.
 - **Поддержка всех свежих фич SDK (декабрь 2026)** — **CMF Watch Pro 2 + Watch 3 Pro** (`0x90A9` DATA), **8 / 16 / 24 слота**, **App Loader до 128 КБ (`stub 11+`)**, автоматическое снятие `WP2W`-трейлера на старых stub, **figOS WASM** (`0xFB`) и установка/удаление **паков эмодзи (`.font`, `stub 15+`)** с перезагрузкой часов (`AT REBOOT`).
 - **4 темы оформления на выбор** — переключаются мгновенно в настройках (`⚙`): **CMF / Nothing**, **Liquid Glass**, **Nothing Light** и **AMOLED Stealth**.
 - **Автоподключение при запуске** — запоминает часы и автоматически подключается при входе в приложение.
@@ -52,7 +52,7 @@
 ### Features
 - **Direct BLE `.wp2app` sideloading from Android** — works alongside the official **Nothing X** app without re-pairing your watch.
 - **BLE Firmware OTA Updater (`.bin`)** — flash verified `AOTA` images (`stub-v19`, **Cinder**, **figOS**, Stock) to **Watch Pro 2** and **Watch 3 Pro**, with full pre-flight header/data/partition CRC-32, `ota.xml`, `TEMP.bin`, `AGPS`, and target board checks.
-- **Loader-Free App Sorting** — reorder installed apps directly by swapping slots using the local `.wp2app` cache (**never reinstalls or overwrites your App Loader** in slot `0xFF`).
+- **App Sorting** — reorder installed apps directly by swapping slots using the local `.wp2app` cache while keeping your App Loader intact.
 - **Full Dec 2026 SDK Support** — **Watch Pro 2 & Watch 3 Pro** (`0x90A9` DATA opcode), **8 / 16 / 24 slots**, **128 KB App Loader budget (`stub 11+`)**, `WP2W` trailer compatibility, **figOS WASM** (`0xFB`), and **Custom Emoji Packs (`.font`, `stub 15+`)** with one-tap `AT REBOOT`.
 - **4 built-in themes** — switch live in Settings (`⚙`): **CMF / Nothing**, **Liquid Glass**, **Nothing Light**, and **AMOLED Stealth**.
 - **Auto-connect on launch** — remembers your watch and connects automatically on startup.
