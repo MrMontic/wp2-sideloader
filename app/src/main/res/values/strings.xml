@@ -140,4 +140,77 @@
     <string name="theme_light_tag">Clean light minimalism</string>
     <string name="theme_oled_name">AMOLED Stealth</string>
     <string name="theme_oled_tag">Pure black OLED monochrome</string>
+
+    <!-- v1.2.0: Firmware OTA, Emoji Packs, Watch 3 Pro, figOS & Slot Reordering -->
+    <string name="section_install_pkg_v2">INSTALL .WP2APP / FIRMWARE / EMOJI</string>
+    <string name="pick_file_title_v2">Select .wp2app, .bin or .font file</string>
+    <string name="pick_file_hint_v2">Apps, App Loader (up to 128 KB), AOTA Firmware (stub-v19 / Cinder / figOS) &amp; Emoji Packs</string>
+    <string name="pill_kind_wasm">FIGOS WASM</string>
+    <string name="pill_kind_firmware">AOTA FIRMWARE</string>
+    <string name="pill_kind_emoji">EMOJI PACK</string>
+    <string name="pill_size_mb">%1$.1f MB</string>
+    <string name="pill_glyphs">%1$d emoji</string>
+    <string name="pill_128k_loader">128 KB (STUB 11+)</string>
+    <string name="btn_install_wasm">Install figOS App</string>
+    <string name="btn_flash_firmware">Flash Firmware (OTA)</string>
+    <string name="btn_install_emoji">Install Emoji Pack</string>
+    <string name="emoji_reboot_toggle">Reboot watch after install (required to apply)</string>
+    <string name="ota_safety_note">Keep battery ≥ 20%, close Nothing X, and confirm pairing popup on the watch if prompted.</string>
+    <string name="ota_confirm_title">Flash watch firmware?</string>
+    <string name="ota_confirm_msg">Firmware "%1$s" (board %2$s, v%3$s) will be flashed over Bluetooth OTA. Do not close the app or move the watch away until it finishes and reboots.</string>
+    <string name="btn_flash_confirm">Flash OTA</string>
+
+    <!-- Slot reordering (no loader reinstall!) -->
+    <string name="btn_sort">Sort</string>
+    <string name="btn_save_order">Save order</string>
+    <string name="reorder_hint">Slot-based sorting — your App Loader is never reinstalled or overwritten. Apps installed via Sideloader are cached automatically.</string>
+    <string name="badge_uncached">Not cached</string>
+    <string name="btn_cache_app">Cache .wp2app</string>
+    <string name="cd_move_up">Move up</string>
+    <string name="cd_move_down">Move down</string>
+    <string name="stage_reorder_move">Moving %1$s → #%2$d (%3$d/%4$d)…</string>
+    <string name="msg_order_saved">App order updated by slots (App Loader untouched!)</string>
+    <string name="msg_order_unchanged">Order is already up to date</string>
+    <string name="msg_app_cached">Cached "%1$s" — you can now move it in Sort mode</string>
+    <string name="msg_cache_cleared">Local package cache cleared</string>
+    <string name="err_reorder_need_cached">Cache at least 2 apps (or install them via Sideloader) to reorder without touching the loader</string>
+    <string name="err_reorder_cache_missing">Cached package for "%1$s" is missing or invalid</string>
+    <string name="err_reorder_failed">Slot reorder failed</string>
+    <string name="err_cache_bad_file">Selected file is not a valid .wp2app app package</string>
+    <string name="err_cache_wrong_name">Selected package is "%1$s", expected "%2$s"</string>
+
+    <!-- Watch tools in Settings -->
+    <string name="settings_tools">WATCH TOOLS</string>
+    <string name="tools_reboot_title">Reboot watch</string>
+    <string name="tools_reboot_sub">Send AT REBOOT over BLE shell</string>
+    <string name="tools_reboot_btn">Reboot</string>
+    <string name="tools_emoji_rm_title">Restore stock emoji</string>
+    <string name="tools_emoji_rm_sub">Delete custom emoji pack (slot 0xFD, stub 15+)</string>
+    <string name="tools_emoji_rm_btn">Restore</string>
+    <string name="tools_cache_title">Local package cache</string>
+    <string name="tools_cache_sub">Cached for loader-free sorting: %1$d apps</string>
+
+    <!-- Stages, messages & errors v1.2.0 -->
+    <string name="slot_figos_name">figOS WASM slot</string>
+    <string name="stage_sending_emoji">Uploading %1$d emoji…</string>
+    <string name="stage_ota_auth">Authorizing stock OTA session…</string>
+    <string name="stage_ota_flashing">Flashing firmware %1$s…</string>
+    <string name="msg_emoji_installed">Emoji pack (%1$d glyphs) installed — reboot watch to apply</string>
+    <string name="msg_emoji_installed_reboot">Emoji pack (%1$d glyphs) installed — watch is rebooting!</string>
+    <string name="msg_emoji_removed">Custom emoji pack removed — stock emoji will return after reboot</string>
+    <string name="msg_watch_rebooted">Reboot command sent to watch</string>
+    <string name="msg_ota_done">Firmware %1$s flashed! Watch is installing and rebooting…</string>
+
+    <string name="err_file_too_large_mb">File is too large (%1$d MB, max 70 MB)</string>
+    <string name="err_not_supported_file">"%1$s" is not a recognized .wp2app, AOTA firmware .bin, or emoji .font file</string>
+    <string name="err_install_wrong_model">This package is built for a different watch model</string>
+    <string name="err_loader_too_big">Loader is %1$d KB; stub v%2$d supports up to 64 KB — update firmware to stub 11+ first</string>
+    <string name="err_figos_required">This is a figOS WASM app — watch is not running figOS</string>
+    <string name="err_not_for_figos">Watch runs figOS and only accepts figOS WASM apps</string>
+    <string name="err_emoji_stub15">Emoji packs require stub v15+ (watch has stub v%1$d)</string>
+    <string name="err_emoji_invalid">Invalid emoji pack: %1$s</string>
+    <string name="err_install_later">Watch is busy — retry in %1$d s</string>
+    <string name="err_ota_generic">Firmware OTA failed</string>
+    <string name="err_ota_auth">Stock OTA authentication failed — close Nothing X and retry</string>
+    <string name="err_ota_no_channel">OTA GATT service (FF01/FF02) not found on this device</string>
 </resources>

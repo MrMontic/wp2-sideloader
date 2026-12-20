@@ -60,8 +60,12 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.InstallMobile
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
@@ -186,6 +190,7 @@ fun SideloaderScreen(vm: SideloaderViewModel) {
     var showDevicePicker by remember { mutableStateOf(false) }
     var showLogs by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var pendingFirmwareConfirm by remember { mutableStateOf<SelectedFile.Firmware?>(null) }
     var pendingBleAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     BackHandler(enabled = showSettings) {
@@ -222,6 +227,16 @@ fun SideloaderScreen(vm: SideloaderViewModel) {
         if (uri != null) vm.loadFile(uri)
     }
 
+    val cachePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val target = vm.pendingCacheTargetName
+        vm.pendingCacheTargetName = null
+        if (uri != null && target != null) {
+            vm.cacheFileForApp(uri, target)
+        }
+    }
+
     Wp2Backdrop {
         Scaffold(
             containerColor = Color.Transparent,
@@ -249,6 +264,9 @@ fun SideloaderScreen(vm: SideloaderViewModel) {
                         vm = vm,
                         onOpenLogs = { showLogs = true },
                         onCheckUpdates = { vm.checkForUpdates(manual = true) },
+                        onRebootWatch = { runWithBlePermission { vm.rebootWatch() } },
+                        onRemoveEmoji = { runWithBlePermission { vm.removeCustomEmojiPack() } },
+                        onClearCache = { vm.clearLocalPkgCache() },
                         onDownloadUpdate = { url ->
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                         },
@@ -264,7 +282,19 @@ fun SideloaderScreen(vm: SideloaderViewModel) {
                             }
                         },
                         onPickFile = { filePicker.launch(arrayOf("*/*")) },
-                        onInstall = { runWithBlePermission { vm.installSelected() } },
+                        onInstall = {
+                            val fw = vm.selectedFile as? SelectedFile.Firmware
+                            if (fw != null) {
+                                pendingFirmwareConfirm = fw
+                            } else {
+                                runWithBlePermission { vm.installSelected() }
+                            }
+                        },
+                        onApplyOrder = { runWithBlePermission { vm.applySlotOrder() } },
+                        onCacheApp = { name ->
+                            vm.pendingCacheTargetName = name
+                            cachePicker.launch(arrayOf("*/*"))
+                        },
                         onAskDelete = { slot, name -> pendingDelete = slot to name },
                         onDownloadUpdate = { url ->
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -273,6 +303,37 @@ fun SideloaderScreen(vm: SideloaderViewModel) {
                 }
             }
         }
+    }
+
+    // Confirm firmware OTA dialog
+    pendingFirmwareConfirm?.let { fw ->
+        AlertDialog(
+            onDismissRequest = { pendingFirmwareConfirm = null },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text(stringResource(R.string.ota_confirm_title), color = style.textPrimary) },
+            text = {
+                Text(
+                    stringResource(R.string.ota_confirm_msg, fw.fileName, fw.image.board, fw.image.version),
+                    color = style.textSecondary,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingFirmwareConfirm = null
+                        runWithBlePermission { vm.installSelected() }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = style.accentDot),
+                ) {
+                    Text(stringResource(R.string.btn_flash_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingFirmwareConfirm = null }) {
+                    Text(stringResource(R.string.btn_cancel), color = style.textSecondary)
+                }
+            },
+        )
     }
 
     // Confirm delete dialog
@@ -460,6 +521,8 @@ private fun MainContent(
     onPickWatch: () -> Unit,
     onPickFile: () -> Unit,
     onInstall: () -> Unit,
+    onApplyOrder: () -> Unit,
+    onCacheApp: (String) -> Unit,
     onAskDelete: (Int, String) -> Unit,
     onDownloadUpdate: (String) -> Unit,
 ) {
@@ -505,23 +568,25 @@ private fun MainContent(
             )
         }
 
-        // 2. Package Picker + Install Card
+        // 2. Package / Firmware / Emoji Picker + Install Card
         item {
             InstallPackageCard(
-                pkg = vm.selectedPackage,
+                file = vm.selectedFile,
                 fileError = vm.fileError,
                 watchStatus = vm.watchStatus,
                 targetSlot = vm.targetSlot,
+                rebootAfterEmoji = vm.rebootAfterEmoji,
                 transfer = vm.transfer,
                 isBusy = vm.isBusy,
                 onPickFile = onPickFile,
-                onClearFile = { vm.clearSelectedPackage() },
+                onClearFile = { vm.clearSelectedFile() },
                 onSelectSlot = { vm.targetSlot = it },
+                onToggleRebootEmoji = { vm.rebootAfterEmoji = it },
                 onInstall = onInstall,
             )
         }
 
-        // 3. Installed Apps Section
+        // 3. Installed Apps Section (+ Loader-Free Slot Sorting!)
         val ready = vm.watchStatus as? WatchStatus.Ready
         if (ready != null) {
             item {
@@ -531,18 +596,55 @@ private fun MainContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${stringResource(R.string.section_installed)} (${ready.loaderState.apps.size} / ${ready.loaderState.totalSlots})",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.textSecondary,
+                                letterSpacing = 0.8.sp,
+                            )
+                            Text(
+                                text = stringResource(R.string.slots_free_count, ready.loaderState.freeSlots),
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = style.textMuted,
+                            )
+                        }
+                        if (ready.loaderState.apps.size >= 2 && !vm.reorderMode) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(style.secondaryBtnBg)
+                                    .border(1.dp, style.secondaryBtnBorder, CircleShape)
+                                    .clickable(enabled = !vm.isBusy) { vm.enterReorderMode() }
+                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.SwapVert,
+                                    contentDescription = null,
+                                    tint = style.accentDot,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.btn_sort),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.secondaryBtnInk,
+                                )
+                            }
+                        }
+                    }
+
+                    if (vm.reorderMode) {
+                        Spacer(Modifier.height(8.dp))
                         Text(
-                            text = "${stringResource(R.string.section_installed)} (${ready.loaderState.apps.size} / ${ready.loaderState.totalSlots})",
+                            text = stringResource(R.string.reorder_hint),
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
                             color = style.textSecondary,
-                            letterSpacing = 0.8.sp,
-                        )
-                        Text(
-                            text = stringResource(R.string.slots_free_count, ready.loaderState.freeSlots),
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = style.textMuted,
+                            lineHeight = 16.sp,
                         )
                     }
 
@@ -559,6 +661,43 @@ private fun MainContent(
                                 text = stringResource(R.string.no_apps_installed),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = style.textSecondary,
+                            )
+                        }
+                    } else if (vm.reorderMode) {
+                        val cachedIndices = vm.draftOrder.indices.filter { vm.draftOrder[it].cached }
+                        val firstCached = cachedIndices.firstOrNull() ?: -1
+                        val lastCached = cachedIndices.lastOrNull() ?: -1
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            vm.draftOrder.forEachIndexed { idx, item ->
+                                ReorderAppRow(
+                                    displayIndex = idx,
+                                    item = item,
+                                    canMoveUp = item.cached && idx > firstCached && !vm.isBusy,
+                                    canMoveDown = item.cached && idx < lastCached && !vm.isBusy,
+                                    onMoveUp = { vm.moveAppUp(idx) },
+                                    onMoveDown = { vm.moveAppDown(idx) },
+                                    onCache = { onCacheApp(item.header.name) },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            SecondaryActionButton(
+                                text = stringResource(R.string.btn_cancel),
+                                icon = Icons.Rounded.Close,
+                                enabled = !vm.isBusy,
+                                modifier = Modifier.weight(1f),
+                                onClick = { vm.exitReorderMode() },
+                            )
+                            SecondaryActionButton(
+                                text = stringResource(R.string.btn_save_order),
+                                icon = Icons.Rounded.Check,
+                                enabled = !vm.isBusy && cachedIndices.size >= 2,
+                                modifier = Modifier.weight(1.3f),
+                                onClick = onApplyOrder,
                             )
                         }
                     } else {
@@ -588,6 +727,9 @@ private fun SettingsContent(
     vm: SideloaderViewModel,
     onOpenLogs: () -> Unit,
     onCheckUpdates: () -> Unit,
+    onRebootWatch: () -> Unit,
+    onRemoveEmoji: () -> Unit,
+    onClearCache: () -> Unit,
     onDownloadUpdate: (String) -> Unit,
 ) {
     val style = LocalWp2Style.current
@@ -775,7 +917,45 @@ private fun SettingsContent(
             }
         }
 
-        // 3. Updates & BLE Logs Cards
+        // 3. Watch Tools (Reboot, Restore Emoji, Package Cache)
+        item {
+            Wp2ThemedCard {
+                Text(
+                    text = stringResource(R.string.settings_tools),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.textSecondary,
+                    letterSpacing = 0.8.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ToolActionRow(
+                        title = stringResource(R.string.tools_reboot_title),
+                        subtitle = stringResource(R.string.tools_reboot_sub),
+                        actionLabel = stringResource(R.string.tools_reboot_btn),
+                        enabled = !vm.isBusy,
+                        onClick = onRebootWatch,
+                    )
+                    ToolActionRow(
+                        title = stringResource(R.string.tools_emoji_rm_title),
+                        subtitle = stringResource(R.string.tools_emoji_rm_sub),
+                        actionLabel = stringResource(R.string.tools_emoji_rm_btn),
+                        enabled = !vm.isBusy,
+                        onClick = onRemoveEmoji,
+                    )
+                    ToolActionRow(
+                        title = stringResource(R.string.tools_cache_title),
+                        subtitle = stringResource(R.string.tools_cache_sub, vm.cachedPkgCount),
+                        actionLabel = stringResource(R.string.btn_clear),
+                        enabled = !vm.isBusy && vm.cachedPkgCount > 0,
+                        onClick = onClearCache,
+                    )
+                }
+            }
+        }
+
+        // 4. Updates & BLE Logs Cards
         item {
             Wp2ThemedCard {
                 Row(
@@ -1089,6 +1269,10 @@ private fun WatchCard(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                InfoPill(status.loaderState.stub.modelDisplayName.uppercase())
+                if (status.loaderState.isFigOs) {
+                    InfoPill("FIGOS", tint = style.accentDot)
+                }
                 InfoPill("STUB v${status.loaderState.stub.version}")
                 val loaderCrc = status.loaderState.loader?.crc?.let { "%08x".format(it) }
                     ?: stringResource(R.string.pill_loader_none)
@@ -1125,15 +1309,17 @@ private fun WatchCard(
 
 @Composable
 private fun InstallPackageCard(
-    pkg: SelectedPackage?,
+    file: SelectedFile?,
     fileError: String?,
     watchStatus: WatchStatus,
     targetSlot: Int?,
+    rebootAfterEmoji: Boolean,
     transfer: TransferProgress?,
     isBusy: Boolean,
     onPickFile: () -> Unit,
     onClearFile: () -> Unit,
     onSelectSlot: (Int?) -> Unit,
+    onToggleRebootEmoji: (Boolean) -> Unit,
     onInstall: () -> Unit,
 ) {
     val style = LocalWp2Style.current
@@ -1144,14 +1330,18 @@ private fun InstallPackageCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.section_install_pkg),
+                text = stringResource(R.string.section_install_pkg_v2),
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = style.textSecondary,
                 letterSpacing = 0.8.sp,
             )
-            if (pkg != null) {
-                val ok = pkg.inspection.crcValid
+            if (file != null) {
+                val ok = when (file) {
+                    is SelectedFile.Package -> file.inspection.crcValid
+                    is SelectedFile.Firmware -> true
+                    is SelectedFile.EmojiPack -> true
+                }
                 Text(
                     text = stringResource(if (ok) R.string.pill_crc_ok else R.string.pill_crc_bad),
                     fontSize = 11.sp,
@@ -1164,7 +1354,7 @@ private fun InstallPackageCard(
 
         Spacer(Modifier.height(12.dp))
 
-        if (pkg == null) {
+        if (file == null) {
             Wp2SlotSurface(onClick = onPickFile, enabled = !isBusy) {
                 Column(
                     modifier = Modifier
@@ -1180,31 +1370,35 @@ private fun InstallPackageCard(
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = stringResource(R.string.pick_file_title),
+                        text = stringResource(R.string.pick_file_title_v2),
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = style.textPrimary,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.pick_file_hint),
+                        text = stringResource(R.string.pick_file_hint_v2),
                         fontSize = 12.sp,
                         color = style.textSecondary,
                     )
                 }
             }
         } else {
-            val ins = pkg.inspection
-            val hdr = ins.header
+            val isValid = (file as? SelectedFile.Package)?.inspection?.crcValid ?: true
+            val titleText = when (file) {
+                is SelectedFile.Package -> file.inspection.header.name
+                is SelectedFile.Firmware -> "${file.image.modelDisplayName} • v${file.image.version}"
+                is SelectedFile.EmojiPack -> stringResource(R.string.pill_kind_emoji)
+            }
 
             Wp2SlotSurface(
-                borderColor = if (ins.crcValid) style.slotBorder else MaterialTheme.colorScheme.error,
+                borderColor = if (isValid) style.slotBorder else MaterialTheme.colorScheme.error,
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = hdr.name,
+                                text = titleText,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = style.textPrimary,
@@ -1212,7 +1406,7 @@ private fun InstallPackageCard(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = pkg.fileName,
+                                text = file.fileName,
                                 fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = style.textSecondary,
@@ -1254,20 +1448,78 @@ private fun InstallPackageCard(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        InfoPill(
-                            stringResource(
-                                if (hdr.isLoader) R.string.pill_kind_loader else R.string.pill_kind_app,
-                            ),
+                        when (file) {
+                            is SelectedFile.Package -> {
+                                val ins = file.inspection
+                                val hdr = ins.header
+                                InfoPill(
+                                    stringResource(
+                                        when {
+                                            hdr.isLoader -> R.string.pill_kind_loader
+                                            hdr.isWasm -> R.string.pill_kind_wasm
+                                            else -> R.string.pill_kind_app
+                                        },
+                                    ),
+                                )
+                                InfoPill(ins.targetModelLabel)
+                                InfoPill("v${formatVersion(hdr.version)}")
+                                InfoPill(stringResource(R.string.pill_size_kb, ins.totalBytes / 1024f))
+                                if (ins.requiresBigLoaderStub) {
+                                    InfoPill(stringResource(R.string.pill_128k_loader), tint = WarnAmber)
+                                } else {
+                                    InfoPill("ABI ${ins.abiText}")
+                                }
+                            }
+                            is SelectedFile.Firmware -> {
+                                InfoPill(stringResource(R.string.pill_kind_firmware), tint = style.accentDot)
+                                InfoPill(file.image.board)
+                                InfoPill(stringResource(R.string.pill_size_mb, file.image.totalBytes / (1024f * 1024f)))
+                                file.image.versionCode?.let { InfoPill("0x%X".format(it)) }
+                            }
+                            is SelectedFile.EmojiPack -> {
+                                InfoPill(stringResource(R.string.pill_kind_emoji), tint = style.accentDot)
+                                InfoPill(stringResource(R.string.pill_glyphs, file.info.glyphCount))
+                                InfoPill(stringResource(R.string.pill_size_kb, file.info.totalBytes / 1024f))
+                                InfoPill("STUB 15+")
+                            }
+                        }
+                    }
+
+                    if (file is SelectedFile.Firmware) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.ota_safety_note),
+                            fontSize = 11.5.sp,
+                            color = WarnAmber,
+                            lineHeight = 16.sp,
                         )
-                        InfoPill("v${formatVersion(hdr.version)}")
-                        InfoPill(stringResource(R.string.pill_size_kb, ins.totalBytes / 1024f))
-                        InfoPill("ABI ${ins.abiText}")
+                    }
+
+                    if (file is SelectedFile.EmojiPack) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.emoji_reboot_toggle),
+                                fontSize = 12.sp,
+                                color = style.textSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = rebootAfterEmoji,
+                                onCheckedChange = onToggleRebootEmoji,
+                                enabled = !isBusy,
+                            )
+                        }
                     }
                 }
             }
 
-            // Slot selector (only for apps, not loader)
-            if (hdr.isApp && watchStatus is WatchStatus.Ready) {
+            // Slot selector (only for regular apps, not loader / firmware / emoji / wasm)
+            if (file is SelectedFile.Package && file.inspection.header.isApp && watchStatus is WatchStatus.Ready) {
+                val hdr = file.inspection.header
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.slot_selector_label),
@@ -1342,15 +1594,24 @@ private fun InstallPackageCard(
                     text = transfer.stage,
                     fontSize = 12.sp,
                     color = style.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(8.dp))
                 val pct = (transfer.fraction * 100).toInt()
-                val kbText = stringResource(
-                    R.string.transfer_kb,
-                    transfer.sentBytes / 1024f,
-                    transfer.totalBytes / 1024f,
-                )
+                val rightLabel = if (transfer.showKb) {
+                    val kbText = stringResource(
+                        R.string.transfer_kb,
+                        transfer.sentBytes / 1024f,
+                        transfer.totalBytes / 1024f,
+                    )
+                    "$pct% ($kbText)"
+                } else {
+                    "$pct%"
+                }
                 Text(
-                    text = "$pct% ($kbText)",
+                    text = rightLabel,
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Medium,
@@ -1383,19 +1644,157 @@ private fun InstallPackageCard(
 
         Spacer(Modifier.height(14.dp))
 
+        val installReady = when (file) {
+            is SelectedFile.Package -> file.inspection.crcValid
+            is SelectedFile.Firmware -> true
+            is SelectedFile.EmojiPack -> true
+            null -> false
+        }
         PrimaryPillButton(
             text = stringResource(
                 when {
                     transfer != null -> R.string.btn_installing
-                    pkg == null -> R.string.btn_pick_first
-                    pkg.inspection.header.isLoader -> R.string.btn_install_loader
+                    file == null -> R.string.btn_pick_first
+                    file is SelectedFile.Firmware -> R.string.btn_flash_firmware
+                    file is SelectedFile.EmojiPack -> R.string.btn_install_emoji
+                    file is SelectedFile.Package && file.inspection.header.isLoader -> R.string.btn_install_loader
+                    file is SelectedFile.Package && file.inspection.header.isWasm -> R.string.btn_install_wasm
                     else -> R.string.btn_install_app
                 },
             ),
-            icon = Icons.Rounded.InstallMobile,
-            enabled = pkg != null && pkg.inspection.crcValid && !isBusy,
+            icon = if (file is SelectedFile.Firmware) Icons.Rounded.SystemUpdate else Icons.Rounded.InstallMobile,
+            enabled = installReady && !isBusy,
             onClick = onInstall,
         )
+    }
+}
+
+@Composable
+private fun ReorderAppRow(
+    displayIndex: Int,
+    item: ReorderItem,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onCache: () -> Unit,
+) {
+    val style = LocalWp2Style.current
+    Wp2SlotSurface {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "#${displayIndex + 1}",
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                color = if (item.cached) style.badgeInk else style.textMuted,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (item.cached) style.badgeBg else style.secondaryBtnBg)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = item.header.name,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = style.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = if (item.cached) {
+                        "slot #%02d".format(item.originalSlot)
+                    } else {
+                        "slot #%02d · ${stringResource(R.string.badge_uncached)}".format(item.originalSlot)
+                    },
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = if (item.cached) style.textMuted else WarnAmber,
+                )
+            }
+            if (item.cached) {
+                IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = stringResource(R.string.cd_move_up),
+                        tint = if (canMoveUp) style.textPrimary else style.textMuted.copy(alpha = 0.3f),
+                    )
+                }
+                IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(34.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.cd_move_down),
+                        tint = if (canMoveDown) style.textPrimary else style.textMuted.copy(alpha = 0.3f),
+                    )
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.btn_cache_app),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.accentDot,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(style.badgeBg)
+                        .clickable(onClick = onCache)
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolActionRow(
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val style = LocalWp2Style.current
+    Wp2SlotSurface {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = style.textPrimary,
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = style.textMuted,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = actionLabel,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) style.secondaryBtnInk else style.textMuted,
+                modifier = Modifier
+                    .alpha(if (enabled) 1f else 0.45f)
+                    .clip(CircleShape)
+                    .background(style.secondaryBtnBg)
+                    .border(1.dp, style.secondaryBtnBorder, CircleShape)
+                    .clickable(enabled = enabled, onClick = onClick)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
     }
 }
 

@@ -21,7 +21,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import tools.wp2.sideloader.wire.DataUuid
 import tools.wp2.sideloader.wire.Link
+import tools.wp2.sideloader.wire.OtaUuid
 import tools.wp2.sideloader.wire.Uuid
 import tools.wp2.sideloader.wire.sha256Hex
 
@@ -63,6 +65,8 @@ class BleLink(
     @Volatile private var step: Step? = null
     @Volatile private var dropped = false
     @Volatile private var mtu = 23
+
+    val currentMtu: Int get() = mtu
 
     var watchId: String? = null
         private set
@@ -108,10 +112,11 @@ class BleLink(
         log("MTU = $mtu")
 
         gattStep(Op.SERVICES) { g.discoverServices() }
+        chars.clear()
         for (s in g.services) {
             for (c in s.characteristics) {
                 val name = c.uuid.toString().uppercase()
-                if (name in REQUIRED) chars[name] = c
+                if (name in REQUIRED || name in OPTIONAL) chars[name] = c
             }
         }
         if (REQUIRED.any { it !in chars }) {
@@ -124,8 +129,11 @@ class BleLink(
             val d = c.getDescriptor(CCCD) ?: continue
             gattStep(Op.DESCRIPTOR) { writeDescriptor(g, d) }
         }
+        runCatching { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
         log("GATT ready, notifications enabled")
     }
+
+    fun hasOtaChannel(): Boolean = OtaUuid.WRITE in chars && OtaUuid.NOTIFY in chars
 
     fun disconnect() {
         gatt?.run {
@@ -263,7 +271,13 @@ class BleLink(
             Uuid.SHELL_WRITE,
             Uuid.SHELL_NOTIFY,
         )
-        private val NOTIFIES = listOf(Uuid.CMD_NOTIFY, Uuid.SHELL_NOTIFY)
+        private val OPTIONAL = listOf(
+            DataUuid.WRITE,
+            DataUuid.NOTIFY,
+            OtaUuid.WRITE,
+            OtaUuid.NOTIFY,
+        )
+        private val NOTIFIES = listOf(Uuid.CMD_NOTIFY, Uuid.SHELL_NOTIFY, DataUuid.NOTIFY, OtaUuid.NOTIFY)
 
         @SuppressLint("MissingPermission")
         suspend fun scanNearbyDevices(

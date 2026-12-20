@@ -2,9 +2,9 @@
 
 # ⌚ WP2 Sideloader
 
-**Standalone Android sideloader for installing `.wp2app` apps & games onto CMF Watch Pro 2 over Bluetooth (BLE) — no PC required.**
+**Standalone Android sideloader & firmware updater for CMF Watch Pro 2 & Watch 3 Pro over Bluetooth (BLE) — no PC required.**
 
-**Автономное Android-приложение для установки `.wp2app` приложений и игр на CMF Watch Pro 2 по Bluetooth (BLE) без компьютера.**
+**Автономное Android-приложение для установки `.wp2app`, прошивок (OTA) и паков эмодзи на CMF Watch Pro 2 и Watch 3 Pro по Bluetooth (BLE) без компьютера.**
 
 [![Release](https://img.shields.io/github/v/release/MrMontic/wp2-sideloader?style=for-the-badge&color=ff6b00)](https://github.com/MrMontic/wp2-sideloader/releases/latest)
 [![Android](https://img.shields.io/badge/Android-12%2B%20(API%2031--36)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/MrMontic/wp2-sideloader/releases/latest)
@@ -27,18 +27,17 @@
 
 ### Что умеет приложение
 - **Установка `.wp2app` напрямую с телефона по BLE** — работает поверх уже существующего соединения с часами рядом с официальным **Nothing X** (перепривязывать часы не нужно).
-- **4 темы оформления на выбор** — переключаются мгновенно в настройках (`⚙`): **CMF / Nothing** (фирменный стиль с дот-матрицей), **Liquid Glass** (матовое стекло), **Nothing Light** (светлый минимализм) и **AMOLED Stealth** (чистый чёрный OLED).
-- **Автоподключение при запуске** — запоминает твои CMF Watch Pro 2 и автоматически подключается при входе в приложение (можно включать/выключать в настройках).
-- **Просмотр состояния часов** — показывает версию патченой прошивки (**Stub**), версию **App Loader** и список всех слотов (автоматически поддерживает **8 и 16 слотов** в зависимости от версии stub).
-- **Удобный выбор файлов** — можно выбрать `.wp2app` через проводник или открыть напрямую из Telegram / «Файлов» через *«Открыть с помощью»* / *«Поделиться»*.
-- **Проверка целостности до отправки** — валидирует заголовок `WP2A` и контрольную сумму **CRC-32** перед загрузкой на часы.
-- **Выбор слота и управление** — автоматический или ручной выбор слота, прогресс-бар передачи в реальном времени и удаление установленных приложений с часов.
-- **Русский и английский интерфейс** — автоматически подстраивается под язык системы (English / Русский).
-- **Проверка обновлений** — автоматическая и ручная проверка новых версий прямо с GitHub Releases в один тап.
+- **Обновление прошивок по BLE (OTA `.bin`)** — поддержка образов `AOTA` для **Watch Pro 2** и **Watch 3 Pro** (`stub-v19`, **Cinder**, **figOS**, сток) с полной проверкой всех контрольных сумм, `ota.xml`, `TEMP.bin`, `AGPS` и модели платы до начала прошивки.
+- **Сортировка порядка приложений без переустановки App Loader** — кнопка **«Порядок»** меняет порядок приложений перестановкой слотов (используя локальный кэш `.wp2app`), вообще не трогая слот App Loader (`0xFF`) и сохраняя твой кастомный лоадер.
+- **Поддержка всех свежих фич SDK (декабрь 2026)** — **CMF Watch Pro 2 + Watch 3 Pro** (`0x90A9` DATA), **8 / 16 / 24 слота**, **App Loader до 128 КБ (`stub 11+`)**, автоматическое снятие `WP2W`-трейлера на старых stub, **figOS WASM** (`0xFB`) и установка/удаление **паков эмодзи (`.font`, `stub 15+`)** с перезагрузкой часов (`AT REBOOT`).
+- **4 темы оформления на выбор** — переключаются мгновенно в настройках (`⚙`): **CMF / Nothing**, **Liquid Glass**, **Nothing Light** и **AMOLED Stealth**.
+- **Автоподключение при запуске** — запоминает часы и автоматически подключается при входе в приложение.
+- **Проверка целостности до отправки** — валидирует `WP2A`, `AOTA` и `.font` (заголовки, CRC-32, модель часов, лимит 128 КБ) перед отправкой по BLE.
+- **Русский и английский интерфейс** + встроенная проверка обновлений с GitHub Releases.
 
 ### Требования
 - **Телефон:** Android **12, 13, 14, 15 или 16+** (`minSdk 31`, `targetSdk 36`).
-- **Часы:** **CMF Watch Pro 2** с установленным патчем + App Loader с [fmc.tools](https://fmc.tools).
+- **Часы:** **CMF Watch Pro 2** или **CMF Watch 3 Pro** (для установки `.wp2app` нужен патч + App Loader с [fmc.tools](https://fmc.tools); OTA-прошивки `.bin` можно шить и поверх стока).
 
 ### Как установить и пользоваться
 1. Скачай **[WP2-Sideloader.apk](https://github.com/MrMontic/wp2-sideloader/releases/latest/download/WP2-Sideloader.apk)** и установи на Android (при запросе разреши установку из неизвестных источников).
@@ -52,18 +51,17 @@
 
 ### Features
 - **Direct BLE `.wp2app` sideloading from Android** — works alongside the official **Nothing X** app without re-pairing your watch.
-- **4 built-in themes** — switch live in Settings (`⚙`): **CMF / Nothing** (signature dot-matrix & CMF Orange), **Liquid Glass** (frosted translucent cards), **Nothing Light** (clean light minimalism), and **AMOLED Stealth** (pure `#000000` OLED monochrome).
-- **Auto-connect on launch** — remembers your paired CMF Watch Pro 2 and connects automatically on startup (toggleable in Settings).
-- **Watch & slot inspector** — displays patched firmware **Stub** version, **App Loader** info, and all app slots (automatically supports both **8-slot** and **16-slot** stubs).
-- **Flexible file picker** — pick local `.wp2app` files or open/share them directly from Telegram, Downloads, or any file manager.
-- **Pre-flight CRC-32 verification** — validates the `WP2A` package header and **CRC-32** checksum before transferring bytes to the watch.
-- **Slot management** — automatic or manual slot selection, live transfer progress indicator, and one-tap uninstall of existing slots.
-- **English & Russian UI** — automatically matches your phone's system language.
-- **Built-in update checker** — automatically checks GitHub Releases for newer APKs with one-tap download.
+- **BLE Firmware OTA Updater (`.bin`)** — flash verified `AOTA` images (`stub-v19`, **Cinder**, **figOS**, Stock) to **Watch Pro 2** and **Watch 3 Pro**, with full pre-flight header/data/partition CRC-32, `ota.xml`, `TEMP.bin`, `AGPS`, and target board checks.
+- **Loader-Free App Sorting** — reorder installed apps directly by swapping slots using the local `.wp2app` cache (**never reinstalls or overwrites your App Loader** in slot `0xFF`).
+- **Full Dec 2026 SDK Support** — **Watch Pro 2 & Watch 3 Pro** (`0x90A9` DATA opcode), **8 / 16 / 24 slots**, **128 KB App Loader budget (`stub 11+`)**, `WP2W` trailer compatibility, **figOS WASM** (`0xFB`), and **Custom Emoji Packs (`.font`, `stub 15+`)** with one-tap `AT REBOOT`.
+- **4 built-in themes** — switch live in Settings (`⚙`): **CMF / Nothing**, **Liquid Glass**, **Nothing Light**, and **AMOLED Stealth**.
+- **Auto-connect on launch** — remembers your watch and connects automatically on startup.
+- **Pre-flight integrity verification** — validates `WP2A`, `AOTA`, and `.font` files (CRCs, target model, stub requirements) before sending a single byte.
+- **English & Russian UI** + built-in GitHub Releases update checker.
 
 ### Requirements
 - **Phone:** Android **12 – 16+** (`minSdk 31`, `targetSdk 36`).
-- **Watch:** **CMF Watch Pro 2** running the community patched firmware & App Loader from [fmc.tools](https://fmc.tools).
+- **Watch:** **CMF Watch Pro 2** or **CMF Watch 3 Pro** (`.wp2app` sideloading requires patched firmware & App Loader from [fmc.tools](https://fmc.tools); `.bin` OTA firmware can be flashed directly).
 
 ### Quick Start
 1. Download **[WP2-Sideloader.apk](https://github.com/MrMontic/wp2-sideloader/releases/latest/download/WP2-Sideloader.apk)** and install it on your Android device.

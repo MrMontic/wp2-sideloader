@@ -2,7 +2,6 @@ package tools.wp2.sideloader.wire
 
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.channels.Channel as Queue
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
 object Uuid {
@@ -26,11 +25,13 @@ object Cmd {
     const val MSG = 0x90A5
     const val PING = 0x90A7
     const val PUSH = 0x90A8
+    /** Watch 3 Pro uses 0x90A9 for DATA because stock firmware intercepts 0x90A2 (DND sync). */
+    const val DATA_WP3 = 0x90A9
     const val EVENT = 0xB0A6
 }
 
 enum class Status {
-    OK, BAD_REQUEST, IO, SEQUENCE, CRC, BUSY, INVALID, NO_APP, FULL, PAUSED;
+    OK, BAD_REQUEST, IO, SEQUENCE, CRC, BUSY, INVALID, NO_APP, FULL, PAUSED, LATER;
 
     val code get() = ordinal
 }
@@ -54,6 +55,36 @@ internal fun <T> Queue<T>.drain() {
 
 internal suspend fun <T> Queue<T>.next(timeoutMs: Long): T? =
     if (timeoutMs <= 0) tryReceive().getOrNull() else withTimeoutOrNull(timeoutMs) { receive() }
+
+/** Requests a clean watch reboot via the AT shell (used after installing/removing an emoji pack). */
+suspend fun rebootWatchShell(link: Link) {
+    link.write(Uuid.SHELL_WRITE, "AT REBOOT\r\n".toByteArray())
+}
+
+/** Reads the watch's 32-hex-char pairing secret via `AT GETSECRET` over the shell channel. */
+suspend fun readWatchSecret(link: Link): String {
+    val shell = Queue<ByteArray>(Queue.UNLIMITED)
+    link.onNotify { uuid, value ->
+        if (uuid.uppercase() == Uuid.SHELL_NOTIFY) shell.trySend(value)
+    }
+    var tries = 0
+    while (true) {
+        tries++
+        link.write(Uuid.SHELL_WRITE, "AT GETSECRET\r\n".toByteArray())
+        var reply = ""
+        while (listOf("OK", "ERROR", "FAIL").none { reply.contains(it) }) {
+            val d = shell.next(6000) ?: break
+            reply += String(d)
+        }
+        val t = reply.trim()
+        if (t.startsWith("GETSECRET:") && t.endsWith(",OK")) {
+            return t.removePrefix("GETSECRET:").removeSuffix(",OK")
+        }
+        if (tries >= 3) {
+            throw WireError.Timeout("Failed to read pairing key (AT GETSECRET)")
+        }
+    }
+}
 
 class KSession private constructor(private val link: Link, val key: ByteArray, var pollMs: Long?) :
     Requester {

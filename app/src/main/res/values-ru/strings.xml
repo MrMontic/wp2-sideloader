@@ -140,4 +140,77 @@
     <string name="theme_light_tag">Светлый минимализм</string>
     <string name="theme_oled_name">AMOLED Stealth</string>
     <string name="theme_oled_tag">Чистый чёрный OLED монохром</string>
+
+    <!-- v1.2.0: Прошивки OTA, паки эмодзи, Watch 3 Pro, figOS и сортировка слотов -->
+    <string name="section_install_pkg_v2">УСТАНОВКА .WP2APP / ПРОШИВКИ / ЭМОДЗИ</string>
+    <string name="pick_file_title_v2">Выбрать .wp2app, .bin или .font</string>
+    <string name="pick_file_hint_v2">Приложения, App Loader (до 128 КБ), прошивки AOTA (stub-v19 / Cinder / figOS) и паки эмодзи</string>
+    <string name="pill_kind_wasm">FIGOS WASM</string>
+    <string name="pill_kind_firmware">ПРОШИВКА AOTA</string>
+    <string name="pill_kind_emoji">ПАК ЭМОДЗИ</string>
+    <string name="pill_size_mb">%1$.1f МБ</string>
+    <string name="pill_glyphs">%1$d эмодзи</string>
+    <string name="pill_128k_loader">128 КБ (STUB 11+)</string>
+    <string name="btn_install_wasm">Установить figOS-приложение</string>
+    <string name="btn_flash_firmware">Прошить прошивку (OTA)</string>
+    <string name="btn_install_emoji">Установить пак эмодзи</string>
+    <string name="emoji_reboot_toggle">Перезагрузить часы после установки (нужно для применения)</string>
+    <string name="ota_safety_note">Заряд часов ≥ 20%, закрой Nothing X и подтверди запрос сопряжения на часах, если появится.</string>
+    <string name="ota_confirm_title">Прошить прошивку часов?</string>
+    <string name="ota_confirm_msg">Прошивка «%1$s» (плата %2$s, v%3$s) будет загружена по Bluetooth OTA. Не закрывай приложение и не убирай часы до завершения и перезагрузки.</string>
+    <string name="btn_flash_confirm">Прошить OTA</string>
+
+    <!-- Сортировка порядка приложений (без переустановки лоадера!) -->
+    <string name="btn_sort">Порядок</string>
+    <string name="btn_save_order">Сохранить порядок</string>
+    <string name="reorder_hint">Сортировка по слотам — App Loader не переустанавливается и не перезаписывается. Приложения, поставленные через Sideloader, кэшируются автоматически.</string>
+    <string name="badge_uncached">Не в кэше</string>
+    <string name="btn_cache_app">Добавить .wp2app</string>
+    <string name="cd_move_up">Выше</string>
+    <string name="cd_move_down">Ниже</string>
+    <string name="stage_reorder_move">Перенос %1$s → #%2$d (%3$d/%4$d)…</string>
+    <string name="msg_order_saved">Порядок обновлён по слотам (App Loader не тронут!)</string>
+    <string name="msg_order_unchanged">Порядок уже соответствует выбранному</string>
+    <string name="msg_app_cached">«%1$s» добавлено в кэш — теперь его можно двигать в сортировке</string>
+    <string name="msg_cache_cleared">Локальный кэш пакетов очищен</string>
+    <string name="err_reorder_need_cached">Добавь в кэш хотя бы 2 приложения (или поставь их через Sideloader), чтобы сортировать без лоадера</string>
+    <string name="err_reorder_cache_missing">Кэш для «%1$s» отсутствует или повреждён</string>
+    <string name="err_reorder_failed">Ошибка смены порядка слотов</string>
+    <string name="err_cache_bad_file">Выбранный файл не является корректным приложением .wp2app</string>
+    <string name="err_cache_wrong_name">Выбран пакет «%1$s», а нужен «%2$s»</string>
+
+    <!-- Инструменты часов в настройках -->
+    <string name="settings_tools">ИНСТРУМЕНТЫ ЧАСОВ</string>
+    <string name="tools_reboot_title">Перезагрузить часы</string>
+    <string name="tools_reboot_sub">Команда AT REBOOT через BLE-консоль</string>
+    <string name="tools_reboot_btn">Перезагрузить</string>
+    <string name="tools_emoji_rm_title">Вернуть стоковые эмодзи</string>
+    <string name="tools_emoji_rm_sub">Удалить кастомный пак эмодзи (слот 0xFD, stub 15+)</string>
+    <string name="tools_emoji_rm_btn">Сбросить</string>
+    <string name="tools_cache_title">Локальный кэш пакетов</string>
+    <string name="tools_cache_sub">Для сортировки без лоадера: %1$d прил.</string>
+
+    <!-- Этапы, сообщения и ошибки v1.2.0 -->
+    <string name="slot_figos_name">слот figOS WASM</string>
+    <string name="stage_sending_emoji">Загрузка %1$d эмодзи…</string>
+    <string name="stage_ota_auth">Авторизация OTA-сессии…</string>
+    <string name="stage_ota_flashing">Прошивка %1$s…</string>
+    <string name="msg_emoji_installed">Пак эмодзи (%1$d шт.) установлен — перезагрузи часы для применения</string>
+    <string name="msg_emoji_installed_reboot">Пак эмодзи (%1$d шт.) установлен — часы перезагружаются!</string>
+    <string name="msg_emoji_removed">Кастомный пак эмодзи удалён — после перезагрузки вернутся стоковые</string>
+    <string name="msg_watch_rebooted">Команда перезагрузки отправлена на часы</string>
+    <string name="msg_ota_done">Прошивка %1$s загружена! Часы устанавливают обновление и перезагружаются…</string>
+
+    <string name="err_file_too_large_mb">Файл слишком большой (%1$d МБ, максимум 70 МБ)</string>
+    <string name="err_not_supported_file">Файл «%1$s» не похож на .wp2app, прошивку AOTA (.bin) или пак эмодзи (.font)</string>
+    <string name="err_install_wrong_model">Этот пакет собран для другой модели часов</string>
+    <string name="err_loader_too_big">Размер App Loader %1$d КБ; stub v%2$d поддерживает до 64 КБ — сначала обнови прошивку до stub 11+</string>
+    <string name="err_figos_required">Это WASM-приложение для figOS — на часах сейчас не figOS</string>
+    <string name="err_not_for_figos">На часах установлена figOS — она принимает только figOS WASM-приложения</string>
+    <string name="err_emoji_stub15">Паки эмодзи требуют прошивку stub v15+ (сейчас stub v%1$d)</string>
+    <string name="err_emoji_invalid">Некорректный пак эмодзи: %1$s</string>
+    <string name="err_install_later">Часы заняты — повтори через %1$d сек.</string>
+    <string name="err_ota_generic">Ошибка OTA-прошивки</string>
+    <string name="err_ota_auth">Ошибка авторизации OTA — закрой Nothing X и попробуй снова</string>
+    <string name="err_ota_no_channel">На устройстве не найден OTA GATT-канал (FF01/FF02)</string>
 </resources>
